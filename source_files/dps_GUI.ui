@@ -1268,7 +1268,7 @@
       <item>
        <widget class="QLabel" name="label_data_rate">
         <property name="text">
-         <string>Datarate</string>
+         <string>Data rate</string>
         </property>
        </widget>
       </item>
