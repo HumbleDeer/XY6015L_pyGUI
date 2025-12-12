@@ -261,21 +261,21 @@ class dps_GUI(QMainWindow):
 			rows = zip(self.graph_X, self.graph_Y1, self.graph_Y2)
 			
 			if sys.platform.startswith('win'):
-				with open(filename, 'w', newline='') as f:					# added newline to prevent additional carriage return in windows (\r\r\n)
+				with open(filename, 'w', newline='') as f:				# added newline to prevent additional carriage return in windows (\r\r\n)
 					writer = csv.writer(f)
 					row = ['time(s)','voltage(V)','current(A)']
 					writer.writerow(row)
 					for row in rows:
 						writer.writerow(row)
-			elif sys.platform.startswith('linux') or sys.platform.startswith('cygwin'):
-				with open(filename, 'w') as f:					# added newline to prevent additional carriage return in windows (\r\r\n)
+			elif sys.platform.startswith('linux')  sys.platform.startswith('cygwin'):
+				with open(filename, 'w') as f:							# added newline to prevent additional carriage return in windows (\r\r\n)
 					writer = csv.writer(f)
 					row = ['time(s)','voltage(V)','current(A)']
 					writer.writerow(row)
 					for row in rows:
 						writer.writerow(row)
 			elif sys.platform.startswith('darwin'):
-				with open(filename, 'w') as f:					# added newline to prevent additional carriage return in windows (\r\r\n)
+				with open(filename, 'w') as f:							# added newline to prevent additional carriage return in windows (\r\r\n)
 					writer = csv.writer(f)
 					row = ['time(s)','voltage(V)','current(A)']
 					writer.writerow(row)

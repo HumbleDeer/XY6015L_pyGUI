@@ -132,21 +132,22 @@ class Dps5005:
 	# def s_ini(self, RWaction='r', value=0):	# R/W
 		# return self.function(0x57, 0, RWaction, value, self.limits.s_ini_set_max, self.limits.s_ini_set_min) # reg_addr, decimal_places, RWaction, value, max_value, min_value
 	
-	def read_all(self, RWaction='r', value=0.0):	# Read data as a block, much faster than individual reads
-		data = self.functions(0x00, 30, RWaction, value) # reg_addr, number of bytes, RWaction, value
+	def read_all(self, RWaction='r', value=0.0):	                    # Read data as a block, much faster than individual reads
+		data = self.functions(0x00, 30, RWaction, value)                # reg_addr, number of bytes, RWaction, value
+		
 		#--- adjust values to floating points
-		data[0] = data[0] / float(10**self.limits.decimals_vset)	#100.0	# voltage_set
-		data[1] = data[1] / float(10**self.limits.decimals_iset)	#1000.0	# current_set
-		data[2] = data[2] / float(10**self.limits.decimals_v)	#100.0	# voltage
-		data[3] = data[3] / float(10**self.limits.decimals_i)	#1000.0	# current
-		data[4] = data[4] / float(10**self.limits.decimals_power)	#100.0	# power
-		data[5] = data[5] / float(10**self.limits.decimals_vin)	#100.0	# voltage_in
+		data[0]  = data[0]  / float(10**self.limits.decimals_vset)	    #100.0	# voltage_set
+		data[1]  = data[1]  / float(10**self.limits.decimals_iset)	    #1000.0	# current_set
+		data[2]  = data[2]  / float(10**self.limits.decimals_v)	        #100.0	# voltage
+		data[3]  = data[3]  / float(10**self.limits.decimals_i)	        #1000.0	# current
+		data[4]  = data[4]  / float(10**self.limits.decimals_power)	    #100.0	# power
+		data[5]  = data[5]  / float(10**self.limits.decimals_vin)	    #100.0	# voltage_in
 		data[23] = data[23] / float(10**self.limits.decimals_version)	#10.0	# version
-		data[13] = data[13] / float(10)	#10.0	# temperature internal
-		data[8] = data[8] / float(1000)	#1000.0	# energy
+		data[13] = data[13] / float(10)	                                #10.0	# temperature internal
+		data[8]  = data[8]  / float(1000)	                            #1000.0	# energy
 		return data
 	
-	def write_voltage_current(self, RWaction='r', value=0):	# write voltage & current as a block
+	def write_voltage_current(self, RWaction='r', value=0):	            # write voltage & current as a block
 		reg_addr = 0x00 
 		# added safety limits - any excursion results in zero
 		if value[0] > self.limits.voltage_set_max or value[0] < self.limits.voltage_set_min: 
@@ -230,11 +231,12 @@ class Dps5005:
 					self.voltage_set('w', value1)
 					self.current_set('w', value2)
 					self.delay(value0)
-			self.onoff('w', 0)							# disable output
+			self.onoff('w', 0)							    # disable output
 			print("Complete!")
 			return
 		except:
 			print("Failed to load file.")
+
 '''
 This file can operate independently controlling the DPS via the commandline however the GUI is much simpler.
 '''
