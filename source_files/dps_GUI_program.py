@@ -7,12 +7,10 @@ import time
 import csv
 import datetime
 
-from dps_modbus import Serial_modbus
-from dps_modbus import Dps5005
-from dps_modbus import Import_limits
+from dps_modbus import Serial_modbus, Dps5005, Import_limits
 
 from PyQt5.QtCore import pyqtSlot, pyqtSignal, QRunnable, QThreadPool, QTimer, QThread, QCoreApplication, QObject, QMutex, Qt
-from PyQt5.QtWidgets import QApplication, QMainWindow, QSlider, QAction, QFileDialog, QGraphicsView
+from PyQt5.QtWidgets import QApplication, QMainWindow, QSlider, QAction, QFileDialog, QGraphicsView, QStatusBar
 from PyQt5.QtGui import QIcon, QFont, QPixmap
 from PyQt5.uic import loadUi
 
@@ -134,14 +132,16 @@ class dps_GUI(QMainWindow):
 	#--- do once on startup
 		self.combobox_populate()
 
-	#--- setup & run background task
-		self.timer2 = QTimer()
-		self.timer2.setInterval(10)
-		self.timer2.timeout.connect(self.action_CSV)
-		
+	#--- setup & run background task		
 		self.timer = QTimer()
-		self.timer.setInterval(1000)
+		self.timer.interval = 1000
+		self.timer.setInterval(self.timer.interval) 		# uses var in order to allow future runtime changes through GUI
 		self.timer.timeout.connect(self.loop_function)
+
+		self.timer2 = QTimer()
+		self.timer2.interval = 10
+		self.timer2.setInterval(self.timer2.interval) 		# uses var in order to allow future runtime changes through GUI
+		self.timer2.timeout.connect(self.action_CSV)
 		
 	#--- V I knobs 
 		self.dial_volt.valueChanged.connect(self.dial_volt_value_changed)	# 'dial volt'
@@ -267,7 +267,7 @@ class dps_GUI(QMainWindow):
 					writer.writerow(row)
 					for row in rows:
 						writer.writerow(row)
-			elif sys.platform.startswith('linux')  sys.platform.startswith('cygwin'):
+			elif sys.platform.startswith(('linux', 'cygwin')):
 				with open(filename, 'w') as f:							# added newline to prevent additional carriage return in windows (\r\r\n)
 					writer = csv.writer(f)
 					row = ['time(s)','voltage(V)','current(A)']
@@ -282,7 +282,7 @@ class dps_GUI(QMainWindow):
 					for row in rows:
 						writer.writerow(row)
 			else:
-				raise EnvironmentError('Unsupported platform')
+				raise EnvironmentError(f"Unsupported platform: {sys.platform}")
 			
 			
 			
@@ -455,7 +455,7 @@ class dps_GUI(QMainWindow):
 		self.labelCSV(len(self.CSV_list))   
 				
 	def labelCSV(self, value):          # display remaining steps
-		self.label_CSV.setText("Steps remaining: %3d" % value)
+		self.label_CSV.setText(f"Steps remaining: {value}:3d")
 
 #--- action the imported CSV using timer2       
 	def action_CSV(self):
@@ -554,7 +554,7 @@ class dps_GUI(QMainWindow):
 			except ZeroDivisionError:
 				self.capacity =  0.0
 		#	print self.capacity
-			self.label_capacity.setText("Capacity   : %8.3fAh" % self.capacity)
+			self.label_capacity.setText(f"Capacity   : {self.capacity}:8.3f Ah")	# amp-hour (Ah) value in status list, float'd
 		else:
 			self.capacity_time_old = time.time()
 			
@@ -562,51 +562,50 @@ class dps_GUI(QMainWindow):
 	def read_all(self):
 		data = self.pass_2_dps('read_all')
 		if data != False:       
-			self.vout = ("%5.2f" % data[2]) # vout
-			self.iout = ("%5.2f" % data[3]) # iout
+			self.vout = ("%5.2f" % data[2]) 							# vout
+			self.iout = ("%5.2f" % data[3]) 							# iout
 			
 			self.accrued_capacity(self.iout)
 			
 			self.time_interval = time.time() - self.time_old			
-			self.graph_X.append(self.time_interval)		# Xaxis  - time interval
-			self.graph_Y1.append(self.vout)				# Y1axis - voltage
-			self.graph_Y2.append(self.iout)				# Y2axis - current
+			self.graph_X.append(self.time_interval)						# Xaxis  - time interval
+			self.graph_Y1.append(self.vout)								# Y1axis - voltage
+			self.graph_Y2.append(self.iout)								# Y2axis - current
 			
 			self.update_graph_plot()
 			
-			self.lcdNumber_vset.display("%5.2f" % data[0])  # vset
-			self.lcdNumber_iset.display("%5.2f" % data[1])  # iset
-			self.lcdNumber_vout.display(self.vout)  # vout
-			self.lcdNumber_iout.display(self.iout)  # iout
-			self.lcdNumber_temp_internal.display("%3.1f" % data[13])  # temperature internal
+			self.lcdNumber_vset.display("%5.2f" % data[0])  			# vset
+			self.lcdNumber_iset.display("%5.2f" % data[1])  			# iset
+			self.lcdNumber_vout.display(self.vout)  					# vout
+			self.lcdNumber_iout.display(self.iout)  					# iout
+			self.lcdNumber_temp_internal.display("%3.1f" % data[13])  	# temperature internal
 			
-			self.lcdNumber_pout.display("%5.2f" % data[4])  # power
-			self.lcdNumber_vin.display("%5.2f" % data[5])       # vin
+			self.lcdNumber_pout.display("%5.2f" % data[4])  			# power
+			self.lcdNumber_vin.display("%5.2f" % data[5])       		# vin
 		# lock
-			value = data[15]
-			if value == 1:
+			if data[15] == 1:
 				self.radioButton_lock.setChecked(True)
 			else:
 				self.radioButton_lock.setChecked(False)
 				
-		# protection  not all values implemented
-			value = data[16]
-			if value == 1:
+		# Protection states
+		# Note: not all states known nor implemented
+			if   data[16] == 1:
 				self.label_protect.setText('Protection :   OVP out')
 				self.label_led_prot.setPixmap(self.pix_on)
-			elif value == 2:
+			elif data[16] == 2:
 				self.label_protect.setText('Protection :   OCP out')
 				self.label_led_prot.setPixmap(self.pix_on)
-			elif value == 3:
+			elif data[16] == 3:
 				self.label_protect.setText('Protection :   OPP out')
 				self.label_led_prot.setPixmap(self.pix_on)
-			elif value == 4:
+			elif data[16] == 4:
 				self.label_protect.setText('Protection :   UVP in')
 				self.label_led_prot.setPixmap(self.pix_on)
-			elif value == 7:
+			elif data[16] == 7:
 				self.label_protect.setText('Protection :   OTP inter')
 				self.label_led_prot.setPixmap(self.pix_on)
-			elif value == 0:
+			elif data[16] == 0:
 				self.label_protect.setText('Protection :   OK')
 				self.label_led_prot.setPixmap(self.pix_off)
 			else:
@@ -614,13 +613,13 @@ class dps_GUI(QMainWindow):
 				self.label_led_prot.setPixmap(self.pix_on)
 				
 		# temp
-			self.label_temp.setText('Temperature:  %3.1f*C' % data[13])
+			self.label_temp.setText(f'Temperature:  {data[13]}:3.1f °C')
 			
 		# energy
-			self.label_energy.setText('Energy      :    %5.3fWh' % data[8])
+			self.label_energy.setText(f'Energy     :   {data[8]}:5.3f Wh')
 			
 		# time
-			self.label_time.setText('Time         :   %3d:%02d:%02d' % (data[10], data[11], data[12]))
+			self.label_time.setText(f'Time       :   {data[10]:3d}:{data[11]:02d}:{data[12]:02d}')
 
 		# cv/cc 
 			if data[17] == 1:
@@ -631,8 +630,7 @@ class dps_GUI(QMainWindow):
 				self.label_led.setPixmap(self.pix_off)
 
 		# on/off    
-			value = data[18]
-			if value == 1:
+			if data[18] == 1:
 				self.label_onoff.setText('Output      :   ON')  # on/off
 				self.pushButton_onoff.setChecked(True)
 				self.pushButton_onoff.setText("ON")
@@ -646,8 +644,8 @@ class dps_GUI(QMainWindow):
 			# self.horizontalSlider_brightness.setValue(value)    # brightness
 			# self.label_brightness.setText('Brightness Level:   %s' % value)
 			
-			self.label_model.setText("Model       :   %x?" % data[22])   # model
-			self.label_version.setText("Version     :   %s?" % data[23]) # version
+			self.label_model.setText(f"Model       :   {data[22]}?")   # model
+			self.label_version.setText(f"Version     :   {data[23]}?") # version
 
 #--- send commands to dps 
 	def pass_2_dps(self, function, cmd = "r", value = 0):
@@ -657,7 +655,7 @@ class dps_GUI(QMainWindow):
 			self.mutex.lock()
 			a = eval("dps.%s('%s', %s)" % (function, cmd, value))
 			self.mutex.unlock()
-			self.label_data_rate.setText("Data Rate : %8.3fms" % ((time.time() - start) * 1000.0)) # display rate of serial comms
+			self.label_data_rate.setText(f"Data Rate : {(time.time() - start) * 1000.0}:8.3f ms") # display rate of serial comms
 		return(a)
 		
 #--- serial selection setup       
@@ -671,68 +669,75 @@ class dps_GUI(QMainWindow):
 #--- serial port stuff  
 	def scan_serial_ports(self):
 		if sys.platform.startswith('win'):
-			ports = ['COM%s' % (i + 1) for i in range(256)]
-		elif sys.platform.startswith('linux') or sys.platform.startswith('cygwin'):
+			possible_ports = ['COM%s' % (i + 1) for i in range(256)]
+		elif sys.platform.startswith(('linux', 'cygwin')):
 			# this excludes your current terminal "/dev/tty"
-			ports = glob.glob('/dev/tty[A-Za-z]*')
+			possible_ports = glob.glob('/dev/tty[A-Za-z]*')
 		elif sys.platform.startswith('darwin'):
-			ports = glob.glob('/dev/tty.*')
+			possible_ports = glob.glob('/dev/tty.*')
 		else:
-			raise EnvironmentError('Unsupported platform')
+			raise EnvironmentError(f"Could not auto-scan serial ports:\nUnsupported platform: {sys.platform}")
 
-		result = []
-		for port in ports:
+		autoscan_ports_found = []
+		for try_port in possible_ports:
 			try:
-				s = serial.Serial(port)
+				s = serial.Serial(try_port)
 				s.flush()
 				s.close()
-				result.append(port)
+				autoscan_ports_found.append(try_port)
 			except (OSError, serial.SerialException):
 				pass
-		return result
+		print(f"Auto-scan found serial ports: {autoscan_ports_found}")
+		return autoscan_ports_found
 		
-	def serial_connect(self): # port autoconnects, baud rate & slave address manual inputs
+	def serial_connect(self):
+		"""
+		Estabilish a serial port connection.
+		Port autoconnects unless specified in config. 
+		Baudrate and ModBus slave address entered manually (in UI)
+		"""
 		self.serialconnected = False
 		try:
 			global dps
-			if not self.limits.port_set: 			# modified by christophjurczyk for automatic port scanning or set serial port
+			ser_baudrate = abs(int(self.combobox_datarate_read()))
+			ser_slave_addr = abs(int(self.lineEdit_slave_addr.text()))
+
+			if self.limits.port_set == "auto": 			# modified by christophjurczyk for automatic port scanning or set serial port
 				# Automatic port scan
-				print("Looking for ports...")
-				for port in self.scan_serial_ports():
-					print("Trying port: " + port)
+				print(f"Using automatic port selection")
+				self.pushButton_connect.setText("auto-scan...")
+				for autoscan_port in self.scan_serial_ports():
+					#print(f"Trying port: {autoscan_port}")
 					try:
-						baudrate = abs(int(self.combobox_datarate_read()))
-						slave_addr = abs(int(self.lineEdit_slave_addr.text()))
-						ser = Serial_modbus(port, slave_addr, baudrate, 8)
-						dps = Dps5005(ser, self.limits) #example '/dev/ttyUSB0', 1, 9600, 8)
-						if dps.version() != '':
+						
+						ser = Serial_modbus(autoscan_port, ser_slave_addr, ser_baudrate, 8)
+						dps = Dps5005(ser, self.limits) 					# example: ('/dev/ttyUSB0', 1, 9600, 8)
+						if dps.version() != None:
 							self.serialconnected = True
-							self.pushButton_connect.setText("Connected")
+							self.pushButton_connect.setText("attempting magic...")
 							self.timer.start()
 							if self.time_old == "":
 								self.time_old = time.time()
-							print([port], baudrate, slave_addr)
+							print(autoscan_port, ser_baudrate, ser_slave_addr)
 							self.pushButton_CSV_view.setEnabled(False)		# disable CSV viewing capability
 							self.pushButton_clear_plot_clicked()			# clear plot
 							break
-					except (OSError, serial.SerialException) as detail1:
-						print(datetime.datetime.now().strftime("%y-%m-%d %H:%M:%S"), "Error1 - ", detail1)
+					except (OSError, serial.SerialException) as ExceptionDetails1:
+						print(datetime.datetime.now().strftime("%y-%m-%d %H:%M:%S"), "Error1 - ", ExceptionDetails1)
 						pass
 			else:
 				# Manual port definition in .ini file
-				print("Manual port is set!")
+				print(f"Using port {self.limits.port_set} from config.ini")
 				try:
-					baudrate = abs(int(self.combobox_datarate_read()))
-					slave_addr = abs(int(self.lineEdit_slave_addr.text()))
-					ser = Serial_modbus(self.limits.port_set, slave_addr, baudrate, 8)
-					dps = Dps5005(ser, self.limits) #example '/dev/ttyUSB0', 1, 9600, 8)
-					if dps.version() != '':
+					ser = Serial_modbus(self.limits.port_set, ser_slave_addr, ser_baudrate, 8)
+					dps = Dps5005(ser, self.limits) 					# example: ('/dev/ttyUSB0', 1, 9600, 8)
+					if dps.version() != None:
 						self.serialconnected = True
-						self.pushButton_connect.setText("Connected")
+						self.pushButton_connect.setText("going hard...")
 						self.timer.start()
 						if self.time_old == "":
 							self.time_old = time.time()
-						print([self.limits.port_set], baudrate, slave_addr)
+						print(f"Tried on port {self.limits.port_set}, {ser_baudrate} baud, address {ser_slave_addr}")
 						self.pushButton_CSV_view.setEnabled(False)		# disable CSV viewing capability
 						self.pushButton_clear_plot_clicked()			# clear plot
 				except (OSError, serial.SerialException) as detail1:
@@ -740,8 +745,9 @@ class dps_GUI(QMainWindow):
 					pass
 
 		except Exception as detail:
+			print(f"Exception: Could not estabilish modbus communication")
 			print(datetime.datetime.now().strftime("%y-%m-%d %H:%M:%S"), "Error - ", detail)
-			self.serial_disconnect("Try again !!!")
+			self.serial_disconnect("Failed to connect (Exception)")
 		
 	def serial_disconnect(self, status):
 		self.shutdown()
